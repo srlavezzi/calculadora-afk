@@ -77,6 +77,23 @@ input.bad{border-color:#ff5c7a}
 .gate{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:22px;background:linear-gradient(135deg,var(--bg1),var(--bg2))}
 .gate .card{align-self:auto;max-width:340px;text-align:center}
 .gate input{text-align:center;letter-spacing:.4em;font-size:1.4rem;margin:14px 0}
+.sv{position:absolute;left:calc(100% + 18px);top:0;width:270px;display:flex;flex-direction:column;gap:12px}
+.svt{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-left:4px}
+.sc{position:relative;padding:16px 14px 12px;border-radius:18px;text-align:center;border:1px solid var(--border);background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 28px var(--glow);animation:rise .4s backwards}
+.sch{font-size:.72rem;font-weight:700;letter-spacing:.06em;color:var(--muted);text-align:left;padding-right:30px}
+.scx{position:absolute;top:9px;right:9px;width:26px;height:26px;padding:0;border-radius:50%;border:1px solid var(--border);background:var(--input);color:var(--muted);font-size:.8rem;line-height:1;cursor:pointer}
+.scx:hover{background:#e5484d;border-color:#e5484d;color:#fff}
+.sc .big{font-size:1.9rem;margin:4px 0}
+.sc .big.inf{font-size:3rem}
+.sc .stats{margin-top:10px}
+.sc .stat b{font-size:.9rem}
+.sin{margin-top:10px;font-size:.7rem;line-height:1.45;color:var(--muted)}
+.savebtn{width:100%;margin-top:14px}
+.cmp .stats{grid-template-columns:1fr 1fr;margin-top:12px}
+.tag{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:99px;background:rgba(245,197,66,.16);border:1px solid rgba(245,197,66,.6);color:#f5c542;font-size:.68rem;font-weight:800;letter-spacing:.06em}
+.stat.best{border-color:#5ce08a;box-shadow:0 0 0 1px #5ce08a inset}
+.stat.best b::after{content:" ★";color:#f5c542;font-size:.75rem}
+@media (max-width:1040px){.sv{position:static;width:auto;margin-top:18px}}
 .pill{display:inline-flex;align-items:center;gap:5px;align-self:center;font-size:.62rem;font-weight:800;letter-spacing:.14em;padding:3px 9px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff}
 .duo{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:28px;left:24px;margin-top:20px;padding-top:34px}
 .pl{position:relative;z-index:1;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
@@ -139,6 +156,7 @@ input.bad{border-color:#ff5c7a}
     <div class="head"><span class="logo still" id="glogo"></span><h1 id="gtitle"></h1></div>
     <p class="sub">Escolhe a calculadora.</p>
     <div id="calcs"></div>
+    <div class="result cmp" id="cmp" hidden></div>
   </section>
 
   <section id="calc" class="scr" hidden>
@@ -153,7 +171,9 @@ input.bad{border-color:#ff5c7a}
       <div class="small" id="note"></div>
     </div>
     <div class="stats" id="stats"></div>
+    <button class="btn pri savebtn" id="svbtn">💾 Salvar</button>
   </section>
+  <div class="sv" id="sv" hidden><div class="svt" id="svt"></div><div id="svl"></div></div>
 </div>
 
 <script>
@@ -204,7 +224,7 @@ function timeRes(sec){
 const GAL="data:image/png;base64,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";
 
 function afk(o){
-  const f=[["price",o.price],["money",o.money,{hint:o.hint}]];
+  const f=[["price",o.price,{hint:o.phint}],["money",o.money,{hint:o.hint}]];
   if(o.qty)f.push(["qty",o.qty,{half:1,num:1}],["sec",o.sec,{half:1,num:1}]);
   else f.push(["sec",o.sec,{num:1}]);
   if(o.farm)f.push(["farm","Estou a farmar um mob ⚔️",{chk:1}],["reward","Money / kill",{half:1,showIf:"farm"}],["kill","Segundos / kill",{half:1,num:1,showIf:"farm"}]);
@@ -221,10 +241,10 @@ function afk(o){
         if(drain<=0){total=Infinity;opens=Infinity;self=true;}
         else{total=n.money/drain;opens=Math.floor(total/n.sec);}
       }
-      const r=timeRes(total);r.cap="Tempo afk";
+      const r=timeRes(total);r.cap="Tempo afk";r.score=total;
       if(self)r.note=o.self||"O farm paga tudo, afk infinito 😎";
       const fin=isFinite(opens);
-      r.stats=[[abbr(cost),L[0]],[fin?abbr(opens):"∞",L[1]],[fin?abbr(opens*per):"∞",L[2]]];
+      r.stats=[[abbr(cost),L[0]],[fin?abbr(opens):"∞",L[1],"","",opens],[fin?abbr(opens*per):"∞",L[2],"","",opens*per]];
       return r;
     }};
 }
@@ -234,11 +254,12 @@ const STARS=afk({id:"stars",emoji:"⭐",name:"AFK de estrelas",desc:"Quanto temp
   qty:"Estrelas / abertura",sec:"Segundos / abertura",farm:1,self:"O farm paga as estrelas todas, afk infinito 😎",
   stats:["Custo / abertura","Aberturas","Estrelas"]});
 
-const SUMMON=afk({id:"summon",emoji:GAL,name:"AFK Summon",desc:"Quanto tempo aguentas a dar summon.",
-  price:"Preço summon x10",money:"Gemas que tens",hint:"ex.: 500k, 1.2m",sec:"Segundos por abertura",per:10,
-  stats:["Custo / x10","Aberturas x10","Summons"]});
+const SUMMON=afk({id:"summons",emoji:GAL,name:"AFK Summon",desc:"Quanto tempo aguentas a dar summons.",
+  price:"Preço de 1 summon",phint:"Se só vês o preço do x10, divide por 10",money:"Gemas que tens",hint:"ex.: 500k, 1.2m",
+  qty:"Summons / abertura",sec:"Segundos / abertura",
+  stats:["Custo / abertura","Aberturas","Summons"]});
 
-const RAIDS={id:"raids",emoji:"🏆",name:"AFK de raids",desc:"Quanto ganhas em X horas a fazer raids.",
+const RAIDS={id:"raids",cmpName:"Raids",gph:n=>{const c=n.min*60+n.sec+n.extra;return c>0?n.gems*3600/c:0;},emoji:"🏆",name:"AFK de raids",desc:"Quanto ganhas em X horas a fazer raids.",
   fields:[["min","Raid (min)",{half:1,num:1}],["sec","Raid (seg)",{half:1,num:1}],
     ["gems","Gemas / raid",{half:1}],["coins","Coins / raid",{half:1,hint:"ex.: 300k, 1.5m"}],
     ["medals","Medalhas / raid",{half:1}],["hours","Horas afk",{half:1,num:1}],
@@ -247,16 +268,27 @@ const RAIDS={id:"raids",emoji:"🏆",name:"AFK de raids",desc:"Quanto ganhas em 
     const cycle=n.min*60+n.sec+n.extra;
     if(!(cycle>0))return {cap:"Raids completas",big:"–",note:"Preenche os valores acima",stats:[["–","Gemas"],["–","Coins"],["–","Medalhas"]]};
     const raids=Math.floor(n.hours*HOUR/cycle),ph=HOUR/cycle;
-    const st=(per,name)=>[abbr(per*raids),name,abbr(per*ph)+" / hora",full(per*raids)];
+    const st=(per,name)=>[abbr(per*raids),name,abbr(per*ph)+" / hora",full(per*raids),per*raids];
     const m=Math.floor(cycle/60),s=Math.round(cycle%60);
-    return {cap:"Raids completas em "+n.hours.toLocaleString("pt-PT")+" h",big:full(raids),
+    return {cap:"Raids completas em "+n.hours.toLocaleString("pt-PT")+" h",big:full(raids),score:raids,
       note:"ciclo de "+m+":"+(s<10?"0":"")+s+" min por raid",
       stats:[st(n.gems,"Gemas"),st(n.coins,"Coins"),st(n.medals,"Medalhas")]};
   }};
 
+const FARM={id:"farm",cmpName:"Farm",gph:n=>n.gems*60,emoji:"💎",name:"AFK Farm",desc:"Gemas ganhas a matar bichos pelo mundo.",
+  fields:[["gems","Gemas / minuto",{half:1}],["coins","Coins / minuto",{half:1,hint:"opcional"}],["hours","Horas afk",{num:1}]],
+  calc(n){
+    const g=n.gems*60,c=n.coins*60,hh=n.hours,hl=hh>0?hh.toLocaleString("pt-PT")+" h":"X h";
+    if(!(n.gems>0))return {cap:"Gemas por hora",big:"–",note:"Preenche os valores acima",stats:[["–","Gemas / dia"],["–","Gemas em "+hl],["–","Coins / hora"]]};
+    return {cap:"Gemas por hora",big:abbr(g),score:g,note:abbr(n.gems)+" gemas por minuto",
+      stats:[[abbr(g*24),"Gemas / dia","","",g*24],
+             [hh>0?abbr(g*hh):"–","Gemas em "+hl,"",hh>0?full(g*hh):"",hh>0?g*hh:undefined],
+             [c>0?abbr(c):"–","Coins / hora",c>0&&hh>0?abbr(c*hh)+" em "+hl:"","",c>0?c:undefined]]};
+  }};
+
 const GAMES=[
   {id:"ap",name:"Anime Paradise",emoji:"🌅",t:null,calcs:[STARS]},
-  {id:"acx",name:"Anime Champions X",emoji:"⚔️",t:["#ff8a3d","#ff4f6d"],calcs:[RAIDS,SUMMON]}
+  {id:"acx",name:"Anime Champions X",emoji:"⚔️",t:["#ff8a3d","#ff4f6d"],calcs:[RAIDS,SUMMON,FARM]}
 ];
 
 /* ============ guardar valores neste aparelho ============ */
@@ -289,16 +321,42 @@ function item(i,em,name,sub,t,fn){
   b.addEventListener("click",fn);return b;
 }
 function home(){
-  cur=null;theme(null);
+  cur=null;theme(null);$("sv").hidden=true;
   const box=$("games");box.innerHTML="";
   GAMES.forEach((g,i)=>box.appendChild(item(i,g.emoji,g.name,g.calcs.length+(g.calcs.length===1?" calculadora":" calculadoras"),g.t,()=>openGame(g))));
   show("home");
 }
+/* quem rende mais gemas por hora (usa os últimos valores de cada calculadora) */
+function renderCmp(g){
+  const box=$("cmp"),cs=g.calcs.filter(c=>c.gph);
+  if(cs.length<2){box.hidden=true;return;}
+  const rows=cs.map(c=>{const v=(ps.stage==="in"&&pv[c.id])||store.vals[c.id];return {c,g:v?c.gph(numsOf(c,v)):0};});
+  const best=Math.max(...rows.map(r=>r.g)),all=rows.every(r=>r.g>0),diff=all&&rows[0].g!==rows[1].g;
+  box.hidden=false;box.innerHTML="";
+  box.appendChild(mk("div","cap","⚖️ Quem rende mais gemas por hora?"));
+  const S=mk("div","stats");
+  rows.forEach(r=>{
+    const e=mk("div","stat"+(diff&&r.g===best?" best":""));
+    e.appendChild(mk("b","",r.g>0?abbr(r.g):"–"));
+    e.appendChild(mk("span","",r.c.emoji+" "+r.c.cmpName));
+    S.appendChild(e);
+  });
+  box.appendChild(S);
+  let note;
+  if(!all)note="Preenche a calculadora de "+rows.filter(r=>!r.g).map(r=>r.c.cmpName).join(" e ")+" para comparar.";
+  else if(!diff)note="Rendem o mesmo por hora.";
+  else{
+    const hi=rows.find(r=>r.g===best),lo=rows.find(r=>r!==hi);
+    note=hi.c.cmpName+" rende "+(hi.g/lo.g).toLocaleString("pt-PT",{maximumFractionDigits:1})+"× mais ("+abbr(hi.g-lo.g)+" gemas a mais por hora).";
+  }
+  box.appendChild(mk("div","small",note));
+}
 function openGame(g){
-  theme(g.t);cur={g,c:null};
+  theme(g.t);cur={g,c:null};$("sv").hidden=true;
   $("glogo").textContent=g.emoji;$("gtitle").textContent=g.name;
   const box=$("calcs");box.innerHTML="";
   g.calcs.forEach((c,i)=>box.appendChild(item(i,c.emoji,c.name,c.desc,g.t,()=>openCalc(g,c))));
+  renderCmp(g);
   show("game");
 }
 function openCalc(g,c){
@@ -323,7 +381,7 @@ function openCalc(g,c){
     i.addEventListener(o.chk?"change":"input",()=>refresh(false));
     inp[id]=i;fw[id]=d;box.appendChild(d);
   });
-  show("calc");refresh(true);
+  show("calc");refresh(true);renderSaved(true);
 }
 $("b1").addEventListener("click",home);
 $("b2").addEventListener("click",()=>openGame(cur.g));
@@ -390,6 +448,120 @@ function egg(a){
     chars[k].last=t;say(k,t);
   });
   p.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();p.click();}});
+});
+
+/* ============ histórico e comparação (Salvar) ============ */
+const SK="afk-hub-saved-v1",MAXSV=10;
+let sv={},lastSig="";
+try{sv=JSON.parse(localStorage.getItem(SK)||"{}")||{};}catch(e){sv={};}
+const persistSv=()=>{try{localStorage.setItem(SK,JSON.stringify(sv));}catch(e){}};
+function numsOf(c,v){
+  const n={};
+  c.fields.forEach(([id,,o])=>{
+    if(o&&o.chk){n[id]=v[id]==="1"?1:0;return;}
+    const x=parse(v[id]);n[id]=isNaN(x)?0:x;
+  });
+  return n;
+}
+/* em party o histórico é o da sala (partilhado); fora dela é o do aparelho */
+function histItems(){
+  const id=cur.c.id;
+  if(ps.stage==="in"){
+    const o=(ps.tree.hist&&ps.tree.hist[id])||{};
+    return Object.keys(o).map(k=>{const e=o[k];return e&&e.v&&typeof e.t==="number"?{key:k,n:e.n,t:e.t,v:e.v,by:e.by}:null;}).filter(Boolean).sort((a,b)=>a.t-b.t);
+  }
+  const l=sv[id];return l?l.items:[];
+}
+function histDel(it){
+  const id=cur.c.id;
+  if(ps.stage==="in"){
+    pset("/hist/"+id+"/"+it.key,null);
+    pfetch("/hist/"+id+"/"+it.key,"DELETE").catch(()=>{});
+  }else{
+    const l=sv[id],i=l.items.indexOf(it);if(i>=0)l.items.splice(i,1);persistSv();
+  }
+  renderSaved(true);
+}
+function histAdd(v){
+  const id=cur.c.id;
+  if(ps.stage==="in"){
+    const n=histItems().reduce((m,x)=>Math.max(m,x.n||0),0)+1;
+    const key=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const e={n,t:Date.now(),v,by:SLOTS[ps.me]};
+    pset("/hist/"+id+"/"+key,e);
+    pfetch("/hist/"+id+"/"+key,"PUT",e).catch(()=>{});
+    const all=histItems();
+    while(all.length>MAXSV){const o=all.shift();pset("/hist/"+id+"/"+o.key,null);pfetch("/hist/"+id+"/"+o.key,"DELETE").catch(()=>{});}
+  }else{
+    const l=sv[id]||(sv[id]={n:0,items:[]});
+    l.items.push({n:++l.n,t:Date.now(),v});
+    while(l.items.length>MAXSV)l.items.shift();
+    persistSv();
+  }
+  renderSaved(true);
+}
+/* quais os valores mais altos (só conta se houver 2+ valores diferentes) */
+function bests(a){
+  const d=a.filter(x=>typeof x==="number");
+  if(d.length<2)return a.map(()=>false);
+  const mx=Math.max(...d),mn=Math.min(...d);
+  return mx===mn?a.map(()=>false):a.map(x=>x===mx);
+}
+function savedCard(c,it,r,hb,sb){
+  const d=mk("div","sc");
+  const when=new Date(it.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"});
+  const who=it.by&&SLOTS.indexOf(it.by)>=0?" · "+NAMES[SLOTS.indexOf(it.by)]:"";
+  const x=mk("button","scx","✕");x.title="Apagar";x.setAttribute("aria-label","Apagar");
+  x.addEventListener("click",()=>histDel(it));
+  d.appendChild(x);
+  d.appendChild(mk("div","sch","#"+(it.n||"?")+who+" · "+when));
+  d.appendChild(mk("div","cap",r.cap));
+  if(hb)d.appendChild(mk("div","tag","★ melhor"));
+  d.appendChild(mk("div","big"+(r.inf?" inf":""),r.big));
+  if(r.note)d.appendChild(mk("div","small",r.note));
+  const S=mk("div","stats");
+  r.stats.forEach((s,j)=>{
+    const e=mk("div","stat"+(sb[j]?" best":""));e.title=s[3]||"";
+    e.appendChild(mk("b","",s[0]));e.appendChild(mk("span","",s[1]));
+    if(s[2])e.appendChild(mk("i","",s[2]));
+    S.appendChild(e);
+  });
+  d.appendChild(S);
+  const parts=[];
+  c.fields.forEach(([id,label,o])=>{
+    o=o||{};const val=it.v[id];
+    if(o.showIf&&it.v[o.showIf]!=="1")return;
+    if(o.chk){if(val==="1")parts.push(label);return;}
+    if(val==null||val===""||val==="0")return;
+    parts.push(label+": "+val);
+  });
+  if(parts.length)d.appendChild(mk("div","sin",parts.join(" · ")));
+  return d;
+}
+function renderSaved(force){
+  const box=$("sv");
+  if(!cur||!cur.c){box.hidden=true;lastSig="";return;}
+  const items=histItems(),c=cur.c;
+  const sig=ps.stage+"|"+c.id+"|"+items.map(i=>(i.key||i.n)+":"+i.t+":"+(i.n||"")).join(",");
+  if(!force&&sig===lastSig)return;
+  lastSig=sig;
+  const L=$("svl");L.innerHTML="";
+  if(!items.length){box.hidden=true;return;}
+  box.hidden=false;
+  const res=items.map(it=>c.calc(numsOf(c,it.v)));
+  const hb=bests(res.map(r=>r.score));
+  const nst=res.reduce((m,r)=>Math.max(m,r.stats.length),0),sb=[];
+  for(let j=0;j<nst;j++)sb.push(bests(res.map(r=>r.stats[j]?r.stats[j][4]:undefined)));
+  $("svt").textContent="📌 Guardados"+(ps.stage==="in"?" da party":"")+" ("+items.length+")"+(items.length>1?" · ★ melhor":"");
+  for(let i=items.length-1;i>=0;i--)L.appendChild(savedCard(c,items[i],res[i],hb[i],sb.map(a=>a[i])));
+  L.style.display="flex";L.style.flexDirection="column";L.style.gap="12px";
+}
+$("svbtn").addEventListener("click",()=>{
+  if(!cur||!cur.c)return;
+  const b=$("svbtn"),v=vals(),r=cur.c.calc(numsOf(cur.c,v));
+  const say2=t=>{b.textContent=t;setTimeout(()=>{b.textContent="💾 Salvar";},1300);};
+  if(r.big==="–"){say2("Preenche os valores primeiro");return;}
+  histAdd(v);say2("Guardado ✓");
 });
 
 /* ============ party (Firebase) ============ */
@@ -462,6 +634,7 @@ function ptree(){
       }
     });
   }
+  if(ps.stage==="in"&&cur&&cur.c)renderSaved();
   pui();
 }
 function flash(f){const e=inp[f];e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");}
