@@ -104,6 +104,10 @@ input.bad{border-color:#ff5c7a}
 .chart .svt{padding:0 0 6px}
 .stt{font-size:.62rem;font-weight:700;color:#fff;background:rgba(10,8,30,.45);padding:1px 7px;border-radius:99px;margin-bottom:2px;white-space:nowrap}
 .stt:empty{display:none}
+.sair{position:absolute;right:14px;bottom:7px;padding:2px 4px;border:0;background:none;color:var(--muted);font:inherit;font-size:.6rem;opacity:.35;cursor:pointer}
+.sair:hover{opacity:.9}
+.svh{font-size:.68rem;color:var(--muted);padding-left:4px;margin-top:-6px}
+.sc{cursor:pointer}
 .pill{display:inline-flex;align-items:center;gap:5px;align-self:center;font-size:.62rem;font-weight:800;letter-spacing:.14em;padding:3px 9px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff}
 .duo{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:28px;left:24px;margin-top:20px;padding-top:34px}
 .pl{position:relative;z-index:1;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
@@ -153,10 +157,11 @@ input.bad{border-color:#ff5c7a}
     </div>
     <div class="pj" id="pj" hidden>
       <div class="pbs">
-        <div class="pbw" style="width:73px"><button class="btn pri" id="pb0">Join</button></div>
-        <div class="pbw" style="width:139px"><button class="btn pri" id="pb1" style="transform:translateX(-16px)">Join</button></div>
+        <div class="pbw" style="width:73px"><button class="btn pri" id="pb0">🔗 Sou eu</button></div>
+        <div class="pbw" style="width:139px"><button class="btn pri" id="pb1" style="transform:translateX(-16px)">🔗 Sou eu</button></div>
       </div>
       <div class="pc" id="pcount" hidden></div>
+      <button class="btn pri" id="ptog" hidden>🎉 Entrar na party</button>
       <div class="pm" id="pmsg"></div>
     </div>
   </section>
@@ -183,7 +188,8 @@ input.bad{border-color:#ff5c7a}
     <div class="stats" id="stats"></div>
     <button class="btn pri savebtn" id="svbtn">💾 Salvar</button>
   </section>
-  <div class="sv" id="sv" hidden><div class="svt" id="svt"></div><div id="svl"></div></div>
+  <div class="sv" id="sv" hidden><div class="svt" id="svt"></div><div class="svh" id="svh"></div><div id="svl"></div></div>
+  <button class="sair" id="psair" hidden>sair</button>
 </div>
 
 <script>
@@ -346,7 +352,7 @@ const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e)
 
 /* ============ ecrãs ============ */
 let cur=null,inp={},fw={};
-const show=s=>{["home","game","calc"].forEach(x=>{$(x).hidden=x!==s;});if(ps.stage==="in")beat();};
+const show=s=>{["home","game","calc"].forEach(x=>{$(x).hidden=x!==s;});$("psair").hidden=!(s==="home"&&ps.me>=0);beat();};
 const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return "rgba("+(n>>16)+","+(n>>8&255)+","+(n&255)+","+a+")";};
 function theme(t){
   const s=$("card").style;
@@ -378,7 +384,7 @@ function home(){
 function renderCmp(g){
   const box=$("cmp"),cs=g.calcs.filter(c=>c.gph);
   if(cs.length<2){box.hidden=true;return;}
-  const rows=cs.map(c=>{const v=(ps.stage==="in"&&pv[c.id])||store.vals[c.id];return {c,g:v?c.gph(numsOf(c,v)):0};});
+  const rows=cs.map(c=>{const v=(ps.party&&pv[c.id])||store.vals[c.id];return {c,g:v?c.gph(numsOf(c,v)):0};});
   const best=Math.max(...rows.map(r=>r.g)),all=rows.every(r=>r.g>0),diff=all&&rows[0].g!==rows[1].g;
   box.hidden=false;box.innerHTML="";
   box.appendChild(mk("div","cap","⚖️ Quem rende mais gemas por hora?"));
@@ -411,13 +417,13 @@ let modeUI=null;
 function setZ(){
   const wv=inp.wake?inp.wake.value.trim():"";
   const z=(inp.hmode&&inp.hmode.value==="1"&&wv!==""&&!isNaN(wakeHours(wv)))?wv.slice(0,8):"";
-  if(z!==ps.z){ps.z=z;if(ps.stage==="in")beat();}
+  if(z!==ps.z){ps.z=z;beat();}
 }
 function openCalc(g,c){
   theme(g.t);cur={g,c};modeUI=null;
   ico($("clogo"),c.emoji);$("ctitle").textContent=c.name;$("cdesc").textContent=g.name+" · "+c.desc;
   const box=$("fields");box.innerHTML="";inp={};fw={};
-  let saved=(ps.stage==="in"&&pv[c.id])||store.vals[c.id]||{};
+  let saved=(ps.party&&pv[c.id])||store.vals[c.id]||{};
   /* versão antiga: a hora de acordar estava no campo das horas */
   if(saved.hmode==="1"&&saved.wake==null)saved=Object.assign({},saved,{wake:saved.hours,hours:"0"});
   c.fields.forEach(([id,label,o])=>{
@@ -485,7 +491,7 @@ function refresh(remote){
     const x=parse(v[id]);inp[id].classList.toggle("bad",isNaN(x));n[id]=isNaN(x)?0:x;
     if(o.showIf)fw[id].hidden=v[o.showIf]!=="1";
   });
-  if(ps.stage==="in")pv[cur.c.id]=v;else{store.vals[cur.c.id]=v;persist();}
+  if(ps.party)pv[cur.c.id]=v;else{store.vals[cur.c.id]=v;persist();}
   const r=cur.c.calc(n),T=$("big");
   $("cap").textContent=r.cap;T.textContent=r.big;T.classList.toggle("inf",!!r.inf);
   if(r.big!==lastBig){T.classList.remove("pop");void T.offsetWidth;T.classList.add("pop");lastBig=r.big;}
@@ -500,7 +506,7 @@ function refresh(remote){
     if(s[2])d.appendChild(mk("i","",s[2]));
     S.appendChild(d);
   });
-  if(ps.stage==="in"&&!remote)ppush(cur.c.id,v);
+  if(ps.party&&!remote)ppush(cur.c.id,v);
 }
 
 const LINES=[
@@ -557,7 +563,7 @@ function numsOf(c,v){
 /* em party o histórico é o da sala (partilhado); fora dela é o do aparelho */
 function histItems(){
   const id=cur.c.id;
-  if(ps.stage==="in"){
+  if(ps.party){
     const o=(ps.tree.hist&&ps.tree.hist[id])||{};
     return Object.keys(o).map(k=>{const e=o[k];return e&&e.v&&typeof e.t==="number"?{key:k,n:e.n,t:e.t,v:e.v,by:e.by,note:e.note}:null;}).filter(Boolean).sort((a,b)=>a.t-b.t);
   }
@@ -565,7 +571,7 @@ function histItems(){
 }
 function histDel(it){
   const id=cur.c.id;
-  if(ps.stage==="in"){
+  if(ps.party){
     pset("/hist/"+id+"/"+it.key,null);
     pfetch("/hist/"+id+"/"+it.key,"DELETE").catch(()=>{});
   }else{
@@ -583,10 +589,21 @@ function freeze(v){
   }else v.wake="";
   return v;
 }
+function histApply(it){
+  const c=cur.c;
+  c.fields.forEach(([id])=>{
+    if(it.v[id]===undefined||(id==="wake"&&it.v.wake===""))return;
+    const x=String(it.v[id]).slice(0,24);
+    if(getV(id)!==x){setV(id,x);flash(id);}
+  });
+  if(modeUI)modeUI();
+  refresh(false);
+  const f=$("fields");if(f&&f.scrollIntoView){try{f.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}}
+}
 function histNote(it,val){
   const id=cur.c.id;
   it.note=val;
-  if(ps.stage==="in"){
+  if(ps.party){
     const path="/hist/"+id+"/"+it.key+"/note";
     pset(path,val||null);
     if(val)pfetch(path,"PUT",val).catch(()=>{});else pfetch(path,"DELETE").catch(()=>{});
@@ -595,7 +612,7 @@ function histNote(it,val){
 }
 function histAdd(v){
   v=freeze(v);const id=cur.c.id;
-  if(ps.stage==="in"){
+  if(ps.party){
     const n=histItems().reduce((m,x)=>Math.max(m,x.n||0),0)+1;
     const key=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     const e={n,t:Date.now(),v,by:SLOTS[ps.me]};
@@ -623,10 +640,12 @@ function savedCard(c,it,r,hb,sb){
   const when=new Date(it.t).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"});
   const who=it.by&&SLOTS.indexOf(it.by)>=0?" · "+NAMES[SLOTS.indexOf(it.by)]:"";
   const x=mk("button","scx","✕");x.title="Apagar";x.setAttribute("aria-label","Apagar");
-  x.addEventListener("click",()=>histDel(it));
+  x.addEventListener("click",ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();histDel(it);});
+  d.addEventListener("click",ev=>{const t=ev&&ev.target;if(t&&t.closest&&(t.closest(".scx")||t.closest(".nota")))return;histApply(it);});
   d.appendChild(x);
   d.appendChild(mk("div","sch","#"+(it.n||"?")+who+" · "+when));
   const nt=document.createElement("input");nt.type="text";nt.className="nota";nt.placeholder="Nome / nota…";nt.maxLength=40;nt.value=it.note||"";
+  nt.addEventListener("click",ev=>{if(ev&&ev.stopPropagation)ev.stopPropagation();});
   nt.addEventListener("change",()=>histNote(it,nt.value.trim().slice(0,40)));
   nt.addEventListener("blur",()=>{if(pendRender){pendRender=false;renderSaved(true);}});
   d.appendChild(nt);
@@ -655,7 +674,7 @@ function savedCard(c,it,r,hb,sb){
   if(parts.length)d.appendChild(mk("div","sin",parts.join(" · ")));
   return d;
 }
-const sigOf=items=>ps.stage+"|"+items.map(i=>(i.key||i.n)+":"+i.t+":"+(i.n||"")+":"+(i.note||"")).join(",");
+const sigOf=items=>(ps.party?"p":"l")+"|"+items.map(i=>(i.key||i.n)+":"+i.t+":"+(i.n||"")+":"+(i.note||"")).join(",");
 let pendRender=false;
 function chartCard(c,items,res){
   const vals=items.map((it,i)=>c.gph?c.gph(numsOf(c,it.v)):res[i].score);
@@ -686,12 +705,12 @@ function renderSaved(force){
   lastSig=sig;pendRender=false;
   const L=$("svl");L.innerHTML="";
   if(!items.length){box.hidden=true;return;}
-  box.hidden=false;
+  box.hidden=false;$("svh").textContent="toca num cartão para repor os valores";
   const res=items.map(it=>c.calc(numsOf(c,it.v)));
   const hb=bests(res.map(r=>r.score));
   const nst=res.reduce((m,r)=>Math.max(m,r.stats.length),0),sb=[];
   for(let j=0;j<nst;j++)sb.push(bests(res.map(r=>r.stats[j]?r.stats[j][4]:undefined)));
-  $("svt").textContent="📌 Guardados"+(ps.stage==="in"?" da party":"")+" ("+items.length+")"+(items.length>1?" · ★ melhor":"");
+  $("svt").textContent="📌 Guardados"+(ps.party?" da party":"")+" ("+items.length+")"+(items.length>1?" · ★ melhor":"");
   if(items.length>1){const ch=chartCard(c,items,res);if(ch)L.appendChild(ch);}
   for(let i=items.length-1;i>=0;i--)L.appendChild(savedCard(c,items[i],res[i],hb[i],sb.map(a=>a[i])));
   L.style.display="flex";L.style.flexDirection="column";L.style.gap="12px";
@@ -706,24 +725,30 @@ $("svbtn").addEventListener("click",()=>{
 
 /* ============ party (Firebase) ============ */
 /* Endereço da base de dados Firebase (Realtime Database), entre aspas.
-   Se ficar vazio, os botões Join ficam escondidos. */
+   Se ficar vazio, os botões de ligação ficam escondidos. */
 const FB_URL="https://calculadora-afk-default-rtdb.europe-west1.firebasedatabase.app";
 const PARTY="calvfenzi",SLOTS=["calvinho","fenzi"],NAMES=["Calvinho","Fenzi"],FRESH=25000;
 const PU=FB_URL.replace(/\/+$/,"")+"/party/"+PARTY;
-const ps={stage:"off",me:-1,es:null,tree:{},srv:null,hb:null,tick:null,tm:null,pend:{},z:""};
+const ps={stage:"off",me:-1,party:false,es:null,tree:{},srv:null,hb:null,tick:null,tm:null,pend:{},z:"",armed:0};
 let pv={},pts={},devId="",prevOn=null;
-try{devId=localStorage.getItem("afk-hub-dev")||"";if(!devId){devId=Math.random().toString(36).slice(2,12);localStorage.setItem("afk-hub-dev",devId);}}
-catch(e){devId=Math.random().toString(36).slice(2,12);}
+const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
+const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
+devId=lsGet("afk-hub-dev")||"";
+if(!devId){devId=Math.random().toString(36).slice(2,12);lsSet("afk-hub-dev",devId);}
 const pmsg=t=>{$("pmsg").textContent=t||"";};
 const srvNow=()=>ps.srv?ps.srv.s+(Date.now()-ps.srv.l):Date.now();
 /* cada pessoa pode ter vários aparelhos: players/<pessoa>/<aparelho> */
 const devs=i=>{const o=ps.tree.players&&ps.tree.players[SLOTS[i]];return o&&typeof o==="object"?Object.keys(o).map(k=>o[k]).filter(e=>e&&typeof e==="object"&&typeof e.t==="number"):[];};
 const fresh=i=>devs(i).filter(e=>srvNow()-e.t<FRESH);
-const online=i=>(ps.stage==="in"&&ps.me===i)||fresh(i).length>0;
+const online=i=>(ps.stage==="watch"&&ps.me===i)||fresh(i).length>0;
 const latest=i=>fresh(i).reduce((a,e)=>!a||e.t>a.t?e:a,null);
-const statusTxt=e=>!e?"":e.z?"a dormir 😴":e.h===1?"AFK 💤":({raids:"em raid ⚔️",farm:"a farmar 💎",summons:"a dar summons 🎰",stars:"a abrir estrelas ⭐"}[e.a]||"no hub 🏠");
+const statusTxt=e=>{
+  if(!e)return "";
+  const s=e.z?"a dormir 😴":e.h===1?"AFK 💤":({raids:"em raid ⚔️",farm:"a farmar 💎",summons:"a dar summons 🎰",stars:"a abrir estrelas ⭐"}[e.a]||"no hub 🏠");
+  return e.p===1?s+" 🎉":s;
+};
 const pfetch=(path,method,body,ka)=>fetch(PU+path+".json",{method,body:body===undefined?undefined:JSON.stringify(body),keepalive:!!ka});
-const saved=()=>{try{return localStorage.getItem("afk-hub-party");}catch(e){return null;}};
 
 function pset(path,data){
   const s=path.split("/").filter(Boolean);
@@ -739,34 +764,37 @@ async function clock(){
   if(typeof s!=="number")throw 0;
   ps.srv={s,l:Date.now()};
 }
+/* sinal de vida: só quem se identificou (Calvinho ou Fenzi) o envia, esteja ou não em party */
 async function beat(){
-  if(ps.stage!=="in")return;
+  if(ps.stage!=="watch"||ps.me<0)return;
   try{
-    const r=await pfetch("/players/"+SLOTS[ps.me]+"/"+devId,"PUT",{t:{".sv":"timestamp"},a:cur&&cur.c?cur.c.id:"",h:document.visibilityState==="hidden"?1:0,z:ps.z||undefined});
+    const r=await pfetch("/players/"+SLOTS[ps.me]+"/"+devId,"PUT",{t:{".sv":"timestamp"},a:cur&&cur.c?cur.c.id:"",h:document.visibilityState==="hidden"?1:0,z:ps.z||undefined,p:ps.party?1:0});
     const o=await r.json();
     if(o&&typeof o.t==="number")ps.srv={s:o.t,l:Date.now()};
   }catch(e){}
 }
 function pui(){
-  const st=ps.stage,sh=st==="watch"||st==="in",on=[online(0),online(1)];
+  const st=ps.stage,sh=st==="watch",idf=ps.me>=0,on=[online(0),online(1)];
   [0,1].forEach(i=>{
-    const b=$("pb"+i),mine=st==="in"&&ps.me===i;
-    b.textContent=mine?"Leave":"Join";
-    b.classList.toggle("red",mine);b.classList.toggle("pri",!mine);
-    b.disabled=st==="wait"||(st==="in"&&!mine);
+    const b=$("pb"+i);
+    b.hidden=idf;b.disabled=st==="wait";
     const nm=chars[i].p.querySelector(".nm");nm.textContent=NAMES[i];
     if(sh&&on[i])nm.appendChild(mk("span","ok","✓"));
-    chars[i].p.querySelector(".stt").textContent=sh&&on[i]?statusTxt(latest(i)||{a:cur&&cur.c?cur.c.id:"",z:ps.z}):"";
+    chars[i].p.querySelector(".stt").textContent=sh&&on[i]?statusTxt(latest(i)||{a:cur&&cur.c?cur.c.id:"",z:ps.z,p:ps.party?1:0}):"";
   });
   const n=(on[0]?1:0)+(on[1]?1:0),pc=$("pcount");
   pc.hidden=!sh;pc.textContent="Players "+n+"/2";pc.classList.toggle("pfull",n===2);
+  const tg=$("ptog");
+  tg.hidden=!(sh&&idf);tg.textContent=ps.party?"Sair da party":"🎉 Entrar na party";
+  tg.classList.toggle("red",ps.party);tg.classList.toggle("pri",!ps.party);
+  $("psair").hidden=!(idf&&!$("home").hidden);
   if(sh){
-    if(prevOn)[0,1].forEach(i=>{if(on[i]!==prevOn[i]&&!(st==="in"&&ps.me===i))say(i,pick(on[i]?["Oi 👋","Olá 😄","Mekie 🤙"]:["Adeus! 👋","Xau! 😎","Vou bazar 🏃"]),1800);});
+    if(prevOn)[0,1].forEach(i=>{if(on[i]!==prevOn[i]&&ps.me!==i)say(i,pick(on[i]?["Oi 👋","Olá 😄","Mekie 🤙"]:["Adeus! 👋","Xau! 😎","Vou bazar 🏃"]),1800);});
     prevOn=on;
   }else prevOn=null;
 }
 function ptree(){
-  if(ps.stage==="in"){
+  if(ps.party){
     const c=ps.tree.calc||{};
     Object.keys(c).forEach(id=>{
       const r=c[id];
@@ -779,7 +807,7 @@ function ptree(){
       }
     });
   }
-  if(ps.stage==="in"&&cur&&cur.c)renderSaved();
+  if(ps.party&&cur&&cur.c)renderSaved();
   pui();
 }
 function flash(f){const e=inp[f];e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");}
@@ -798,19 +826,26 @@ function pback(){if(cur&&cur.c)openCalc(cur.g,cur.c);}
 function pstop(){
   clearInterval(ps.hb);clearInterval(ps.tick);clearTimeout(ps.tm);
   if(ps.es){try{ps.es.close();}catch(e){}ps.es=null;}
-  ps.stage="off";ps.me=-1;ps.tree={};pv={};pts={};ps.pend={};
+  ps.stage="off";ps.me=-1;ps.party=false;ps.tree={};pv={};pts={};ps.pend={};
   pui();
 }
-function pdown(t){const was=ps.me>=0;pstop();pmsg(t||"");if(was)pback();}
+function pdown(t){const was=ps.party;pstop();pmsg(t||"");if(was)pback();}
 let unlocked=false;
-function pauto(){if(!unlocked)return;const sv=saved();pconnect(()=>{if(sv==="0"||sv==="1")pclaim(+sv);});}
+function pauto(){
+  if(!unlocked)return;
+  let me=lsGet("afk-hub-me"),pt=lsGet("afk-hub-inparty");
+  const old=lsGet("afk-hub-party");   /* versão anterior: guardava a pessoa e a party juntas */
+  if(me===null&&(old==="0"||old==="1")){me=old;pt="1";lsSet("afk-hub-me",me);lsSet("afk-hub-inparty","1");}
+  if(old!==null)lsDel("afk-hub-party");
+  pconnect(()=>{if(me==="0"||me==="1")pidentify(+me).then(()=>{if(pt==="1")pjoinParty();});});
+}
 function pconnect(then){
   if(ps.es)return;
   ps.stage="wait";ps.tree={};pui();pmsg("A ligar…");
   let first=true;
   const es=new EventSource(PU+".json");ps.es=es;
-  const bad="A party recusou a ligação. Confirma as regras do Firebase.";
-  const to=setTimeout(()=>{if(first)pdown("Não deu para ligar à party. Confirma a internet e as regras do Firebase.");},10000);
+  const bad="A ligação foi recusada. Confirma as regras do Firebase.";
+  const to=setTimeout(()=>{if(first)pdown("Não deu para ligar. Confirma a internet e as regras do Firebase.");},10000);
   es.addEventListener("put",ev=>{
     let m;try{m=JSON.parse(ev.data);}catch(e){return;}
     pset(m.path,m.data);
@@ -830,44 +865,61 @@ function pconnect(then){
   });
   es.addEventListener("cancel",()=>pdown(bad));
   es.onerror=()=>{
-    if(first){pdown("Não deu para ligar à party. Confirma a internet.");return;}
-    if(es.readyState===2){pdown(ps.me>=0?"Perdeste a ligação à party.":"");setTimeout(()=>{if(ps.stage==="off")pauto();},5000);}
+    if(first){pdown("Não deu para ligar. Confirma a internet.");return;}
+    if(es.readyState===2){pdown(ps.me>=0?"Perdeste a ligação.":"");setTimeout(()=>{if(ps.stage==="off")pauto();},5000);}
   };
 }
-async function pclaim(i){
-  if(ps.stage!=="watch")return;
-  ps.me=i;ps.stage="in";pv={};pts={};pmsg("");
+/* identificar este aparelho como Calvinho ou Fenzi: faz-se uma vez e fica guardado */
+async function pidentify(i){
+  if(ps.stage!=="watch"||ps.me>=0)return;
+  ps.me=i;pmsg("");lsSet("afk-hub-me",String(i));
   await beat();
-  if(ps.stage!=="in")return;
+  if(ps.stage!=="watch"||ps.me!==i)return;
   clearInterval(ps.hb);ps.hb=setInterval(beat,8000);
-  try{localStorage.setItem("afk-hub-party",String(i));}catch(e){}
-  ptree();
+  pui();$("psair").hidden=$("home").hidden;
 }
-function pleave(){
-  const was=ps.me;
-  if(ps.stage!=="in"||was<0)return;
+/* party = partilhar as calculadoras e o histórico com o outro */
+function pjoinParty(){
+  if(ps.stage!=="watch"||ps.me<0||ps.party)return;
+  ps.party=true;pv={};pts={};lsSet("afk-hub-inparty","1");
+  beat();ptree();
+}
+function pleaveParty(){
+  if(!ps.party)return;
   pflush();
+  ps.party=false;pv={};pts={};ps.pend={};lsDel("afk-hub-inparty");
+  beat();pmsg("");pui();pback();
+}
+function pdisconnect(){
+  const was=ps.me;
+  if(was<0)return;
+  if(ps.party)pleaveParty();
   pfetch("/players/"+SLOTS[was]+"/"+devId,"DELETE",undefined,true).catch(()=>{});
-  try{localStorage.removeItem("afk-hub-party");}catch(e){}
-  clearInterval(ps.hb);ps.hb=null;ps.z="";
-  ps.me=-1;ps.stage="watch";pv={};pts={};ps.pend={};prevOn=null;
-  pmsg("");pui();pback();
+  lsDel("afk-hub-me");lsDel("afk-hub-inparty");lsDel("afk-hub-party");
+  clearInterval(ps.hb);ps.hb=null;ps.me=-1;ps.z="";prevOn=null;
+  pmsg("");pui();
 }
 [0,1].forEach(i=>$("pb"+i).addEventListener("click",()=>{
-  if(ps.stage==="in"){if(ps.me===i)pleave();}
-  else if(ps.stage==="watch")pclaim(i);
-  else if(ps.stage==="off")pconnect(()=>pclaim(i));
+  if(ps.me>=0)return;
+  if(ps.stage==="watch")pidentify(i);
+  else if(ps.stage==="off")pconnect(()=>pidentify(i));
 }));
+$("ptog").addEventListener("click",()=>{if(ps.party)pleaveParty();else pjoinParty();});
+let sairT=null;
+$("psair").addEventListener("click",()=>{
+  const b=$("psair");
+  if(!ps.armed){ps.armed=1;b.textContent="certeza?";clearTimeout(sairT);sairT=setTimeout(()=>{ps.armed=0;b.textContent="sair";},3000);return;}
+  ps.armed=0;clearTimeout(sairT);b.textContent="sair";pdisconnect();
+});
 document.addEventListener("visibilitychange",()=>{
   if(!FB_URL)return;
-  if(document.visibilityState!=="visible"){if(ps.stage==="in")beat();return;}
+  if(document.visibilityState!=="visible"){beat();return;}
   if(ps.es&&ps.es.readyState===2)pdown("");
-  if(ps.stage==="in")beat();else if(ps.stage==="off")pauto();
+  if(ps.stage==="watch")beat();else if(ps.stage==="off")pauto();
 });
-window.addEventListener("pagehide",()=>{if(ps.stage==="in")pfetch("/players/"+SLOTS[ps.me]+"/"+devId,"DELETE",undefined,true).catch(()=>{});});
+window.addEventListener("pagehide",()=>{if(ps.me>=0&&ps.stage==="watch")pfetch("/players/"+SLOTS[ps.me]+"/"+devId,"DELETE",undefined,true).catch(()=>{});});
 $("pj").hidden=!FB_URL;
 pui();
-
 setInterval(()=>{if(cur&&cur.c&&!$("calc").hidden)refresh(true);},30000);
 
 /* PIN do site: pede-se uma vez por aparelho. Para mudar o PIN pede-me um hash novo.
