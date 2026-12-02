@@ -108,6 +108,14 @@ input.bad{border-color:#ff5c7a}
 .sair:hover{opacity:.9}
 .svh{font-size:.68rem;color:var(--muted);padding-left:4px;margin-top:-6px}
 .sc{cursor:pointer}
+.pcmp .stat b{font-size:1.3rem}
+.pcmp .stat span{display:block;margin-bottom:4px}
+#pcmpg{margin-top:12px}
+.newtag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;background:#e5484d;color:#fff;font-size:.6rem;font-weight:800;letter-spacing:.06em;vertical-align:middle}
+.pn{margin-top:12px;padding:12px 14px;border:1px solid var(--border);border-radius:16px;background:var(--input)}
+.pn summary{cursor:pointer;font-weight:800;font-size:.95rem}
+.pn ul{margin:10px 0 2px;padding-left:18px;font-size:.84rem;line-height:1.5;color:var(--text)}
+.pn li{margin-bottom:6px}
 .pill{display:inline-flex;align-items:center;gap:5px;align-self:center;font-size:.62rem;font-weight:800;letter-spacing:.14em;padding:3px 9px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff}
 .duo{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:28px;left:24px;margin-top:20px;padding-top:34px}
 .pl{position:relative;z-index:1;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
@@ -172,6 +180,7 @@ input.bad{border-color:#ff5c7a}
     <p class="sub">Escolhe a calculadora.</p>
     <div id="calcs"></div>
     <div class="result cmp" id="cmp" hidden></div>
+    <div class="result cmp pcmp" id="pcmpg" hidden></div>
   </section>
 
   <section id="calc" class="scr" hidden>
@@ -186,7 +195,15 @@ input.bad{border-color:#ff5c7a}
       <div class="small" id="note"></div>
     </div>
     <div class="stats" id="stats"></div>
+    <div class="result cmp pcmp" id="pcmp" hidden></div>
     <button class="btn pri savebtn" id="svbtn">💾 Salvar</button>
+  </section>
+
+  <section id="notes" class="scr" hidden>
+    <button class="back" id="b3">← Início</button>
+    <div class="head"><span class="logo still">📜</span><h1>Patch Notes</h1></div>
+    <p class="sub">O que mudou em cada atualização.</p>
+    <div id="plist"></div>
   </section>
   <div class="sv" id="sv" hidden><div class="svt" id="svt"></div><div class="svh" id="svh"></div><div id="svl"></div></div>
   <button class="sair" id="psair" hidden>sair</button>
@@ -313,19 +330,19 @@ const SUMMON=afk({id:"summons",emoji:GAL,name:"AFK Summon",desc:"Quanto tempo ag
   qty:"Summons / abertura",sec:"Segundos / abertura",luck:1,
   stats:["Custo / abertura","Aberturas","Summons"]});
 
-const RAIDS={id:"raids",cmpName:"Raids",gph:n=>{const c=n.min*60+n.sec+n.extra;return c>0?n.gems*3600/c:0;},emoji:"🏆",name:"AFK de raids",desc:"Quanto ganhas em X horas a fazer raids.",
+const RAIDS={id:"raids",cmpName:"Raids",gph:n=>{const c=Math.max(n.min*60+n.sec+n.extra,n.cool*60);return c>0?n.gems*3600/c:0;},emoji:"🏆",name:"AFK de raids",desc:"Quanto ganhas em X horas a fazer raids.",
   fields:[["min","Raid (min)",{half:1,num:1}],["sec","Raid (seg)",{half:1,num:1}],
     ["gems","Gemas / raid",{half:1}],["coins","Coins / raid",{half:1,hint:"ex.: 300k, 1.5m"}],
     ["medals","Medalhas / raid",{half:1}],["hours","Horas afk",{half:1,num:1,hrs:1}],
-    ["extra","Segundos extra / raid",{num:1,hint:"Loading entre raids (opcional)"}],["hmode","",{hid:1}],["wake","",{wk:1,def:""}]],
+    ["extra","Segundos extra / raid",{half:1,num:1,hint:"Loading (opcional)"}],["cool","Intervalo mínimo (min)",{half:1,num:1,def:"5",hint:"Raid de X em X min, desde o join"}],["hmode","",{hid:1}],["wake","",{wk:1,def:""}]],
   calc(n){
-    const cycle=n.min*60+n.sec+n.extra;
+    const dur=n.min*60+n.sec+n.extra,cycle=Math.max(dur,n.cool*60);   /* o jogo só deixa fazer raid de X em X min, a contar do join */
     if(!(cycle>0))return {cap:"Raids completas",big:"–",note:"Preenche os valores acima",stats:[["–","Gemas"],["–","Coins"],["–","Medalhas"]]};
     const raids=Math.floor(n.hours*HOUR/cycle),ph=HOUR/cycle;
     const st=(per,name)=>[abbr(per*raids),name,abbr(per*ph)+" / hora",full(per*raids),per*raids];
     const m=Math.floor(cycle/60),s=Math.round(cycle%60);
     return {cap:"Raids completas em "+n.hours.toLocaleString("pt-PT")+" h",big:full(raids),score:raids,dur:n.hours*HOUR,
-      note:"ciclo de "+m+":"+(s<10?"0":"")+s+" min por raid",
+      note:"ciclo de "+m+":"+(s<10?"0":"")+s+" min por raid"+(cycle>dur?" (espera mínima)":""),
       stats:[st(n.gems,"Gemas"),st(n.coins,"Coins"),st(n.medals,"Medalhas")]};
   }};
 
@@ -340,6 +357,54 @@ const FARM={id:"farm",cmpName:"Farm",gph:n=>n.gems*60,emoji:"💎",name:"AFK Far
              [c>0?abbr(c):"–","Coins / hora",c>0&&hh>0?abbr(c*hh)+" em "+hl:"","",c>0?c:undefined]]};
   }};
 
+/* ============ PATCH NOTES ============
+   Atualização nova: junta um item no TOPO de PATCHES (v = versão, t = título, l = lista do que mudou). */
+const PATCHES=[
+ {v:"1.09",t:"Raids de 5 em 5 minutos",l:[
+  "O jogo atualizou: só dá para fazer uma raid de 5 em 5 minutos, a contar desde o momento em que dás join.",
+  "A calculadora de raids passa a usar o mais longo entre a duração da raid e esse intervalo. Com uma raid de 2:40, o ciclo passa a ser 5:00 e fazes 96 raids em 8 horas.",
+  "Novo campo \"Intervalo mínimo (min)\", já com 5. Se o jogo voltar a mudar, alteras ali (0 desliga).",
+  "As raids por hora, as gemas por hora e as comparações (Raids vs Farm e Calvinho vs Fenzi) já contam com isto. Os cartões que já tinhas guardados passam a ser calculados com a regra nova.",
+  "Novo: Patch Notes no hub, com o que mudou em cada atualização."]},
+ {v:"1.08",t:"Calvinho vs Fenzi",l:[
+  "Cartão que compara as gemas por hora de cada um quando os dois estão em party.",
+  "Aparece no ecrã do Anime Champions X e dentro das calculadoras de Raids e Farm.",
+  "Mostra o valor de cada um, se vem de Raids ou Farm, a ★ em quem está mais rápido e a diferença (+X/h e quantas vezes mais rápido)."]},
+ {v:"1.07",t:"Ligação e estados",l:[
+  "Botão \"Sou eu\" por baixo de cada boneco: o aparelho liga-se uma vez como Calvinho ou Fenzi e lembra-se. Também funciona no telemóvel.",
+  "Estados por cima dos nomes: no hub, em raid, a farmar, a dar summons, a abrir estrelas, AFK e a dormir. Aparecem sem party.",
+  "\"sair\" pequeno no canto de baixo à direita.",
+  "A party passou a ser um botão à parte, e o ✓ verde só aparece em quem está em party.",
+  "Tocar num cartão guardado repõe os valores nos campos."]},
+ {v:"1.06",t:"Chances, relógio e notas",l:[
+  "AFK Summon: chances de Mítico (0,44%) e Cósmico (0,009%) com pity, e quantos summons faltam para 90% de chance.",
+  "\"Acaba às\" em todas as calculadoras de tempo.",
+  "Botão para trocar entre horas AFK e hora de acordar (0 a 24, minutos opcionais). Cada modo guarda o seu valor.",
+  "Notas nos cartões guardados e gráfico do histórico."]},
+ {v:"1.05",t:"Farm, summons e comparador",l:[
+  "Nova calculadora AFK Farm: gemas por minuto, por hora, por dia e no total das horas. Coins opcionais.",
+  "AFK Summon: escolhes quantos summons dás por abertura.",
+  "Cartão \"Quem rende mais gemas por hora?\" (Raids vs Farm) no ecrã do Anime Champions X."]},
+ {v:"1.04",t:"Histórico e comparação",l:[
+  "Botão Salvar: guarda o resultado num painel ao lado, para comparares. O ✕ apaga cada um.",
+  "★ no melhor valor de cada coluna.",
+  "Em party o histórico é partilhado com o outro, e ao sair voltas ao teu."]},
+ {v:"1.03",t:"GitHub, PIN e party",l:[
+  "Versão para o GitHub com PIN, pedido uma só vez por aparelho.",
+  "Party: as calculadoras ficam partilhadas em tempo real entre o Calvinho e o Fenzi, e cada um pode estar numa calculadora diferente.",
+  "Players 0/2, 1/2 e 2/2, ✓ nos nomes e botões Join e Leave.",
+  "Os campos que o outro muda brilham por um instante."]},
+ {v:"1.02",t:"Bonecos e Roblox",l:[
+  "Calvinho e Fenzi no ecrã inicial, com nome, falas e saltos quando clicas.",
+  "Logo e etiqueta Roblox no título.",
+  "Um easter egg escondido para descobrirem."]},
+ {v:"1.01",t:"Primeira versão",l:[
+  "AFK Hub com os jogos Anime Paradise (AFK de estrelas) e Anime Champions X (AFK de raids e AFK Summon).",
+  "Números com letras: 10k, 1m, b, t, qa, qi, sx, sp, oc, no, dc.",
+  "Valores guardados no aparelho, cores por jogo e animações."]}
+];
+const LATEST=PATCHES[0].v;
+
 const GAMES=[
   {id:"ap",name:"Anime Paradise",emoji:"🌅",t:null,calcs:[STARS]},
   {id:"acx",name:"Anime Champions X",emoji:"⚔️",t:["#ff8a3d","#ff4f6d"],calcs:[RAIDS,SUMMON,FARM]}
@@ -352,7 +417,7 @@ const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e)
 
 /* ============ ecrãs ============ */
 let cur=null,inp={},fw={};
-const show=s=>{["home","game","calc"].forEach(x=>{$(x).hidden=x!==s;});$("psair").hidden=!(s==="home"&&ps.me>=0);beat();};
+const show=s=>{["home","game","calc","notes"].forEach(x=>{$(x).hidden=x!==s;});$("psair").hidden=!(s==="home"&&ps.me>=0);beat();};
 const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return "rgba("+(n>>16)+","+(n>>8&255)+","+(n&255)+","+a+")";};
 function theme(t){
   const s=$("card").style;
@@ -363,14 +428,14 @@ function ico(e,em){
   e.textContent="";
   if(em.startsWith("data:")){const im=document.createElement("img");im.src=em;im.alt="";e.appendChild(im);}else e.textContent=em;
 }
-function item(i,em,name,sub,t,fn){
+function item(i,em,name,sub,t,fn,badge){
   const b=mk("button","item"),d=mk("div","tx");
   b.style.setProperty("--i",i);
   if(t){b.style.setProperty("--a1",t[0]);b.style.setProperty("--a2",t[1]);}
   const e=mk("span","em");
   if(em.startsWith("data:")){const im=document.createElement("img");im.src=em;im.alt="";e.appendChild(im);}else e.textContent=em;
   b.appendChild(e);
-  d.appendChild(document.createTextNode(name));d.appendChild(mk("small","",sub));
+  d.appendChild(document.createTextNode(name));if(badge)d.appendChild(mk("span","newtag","NOVO"));d.appendChild(mk("small","",sub));
   b.appendChild(d);b.appendChild(mk("span","arr","›"));
   b.addEventListener("click",fn);return b;
 }
@@ -378,7 +443,23 @@ function home(){
   cur=null;theme(null);$("sv").hidden=true;
   const box=$("games");box.innerHTML="";
   GAMES.forEach((g,i)=>box.appendChild(item(i,g.emoji,g.name,g.calcs.length+(g.calcs.length===1?" calculadora":" calculadoras"),g.t,()=>openGame(g))));
+  box.appendChild(item(GAMES.length,"📜","Patch Notes","Patch "+LATEST+" · o que mudou",["#f5c542","#ff8a3d"],openNotes,lsGet("afk-hub-seen")!==LATEST));
   show("home");
+}
+function openNotes(){
+  cur=null;theme(["#f5c542","#ff8a3d"]);$("sv").hidden=true;
+  lsSet("afk-hub-seen",LATEST);
+  const box=$("plist");box.innerHTML="";
+  PATCHES.forEach((p,i)=>{
+    const d=mk("details","pn"),s=mk("summary");
+    if(i===0)d.open=true;
+    s.appendChild(document.createTextNode("Patch "+p.v+" · "+p.t));
+    if(i===0)s.appendChild(mk("span","newtag","NOVO"));
+    d.appendChild(s);
+    const ul=mk("ul");p.l.forEach(x=>ul.appendChild(mk("li","",x)));d.appendChild(ul);
+    box.appendChild(d);
+  });
+  show("notes");
 }
 /* quem rende mais gemas por hora (usa os últimos valores de cada calculadora) */
 function renderCmp(g){
@@ -411,7 +492,7 @@ function openGame(g){
   const box=$("calcs");box.innerHTML="";
   g.calcs.forEach((c,i)=>box.appendChild(item(i,c.emoji,c.name,c.desc,g.t,()=>openCalc(g,c))));
   renderCmp(g);
-  show("game");
+  show("game");updPcmp();
 }
 let modeUI=null;
 function setZ(){
@@ -471,6 +552,7 @@ function openCalc(g,c){
   show("calc");refresh(true);renderSaved(true);
 }
 $("b1").addEventListener("click",home);
+$("b3").addEventListener("click",home);
 $("b2").addEventListener("click",()=>openGame(cur.g));
 
 const getV=id=>inp[id].type==="checkbox"?(inp[id].checked?"1":"0"):inp[id].value;
@@ -507,6 +589,7 @@ function refresh(remote){
     S.appendChild(d);
   });
   if(ps.party&&!remote)ppush(cur.c.id,v);
+  updPcmp();
 }
 
 const LINES=[
@@ -556,7 +639,7 @@ function numsOf(c,v){
     if(o&&o.chk){n[id]=v[id]==="1"?1:0;return;}
     if(o&&o.wk){return;}
     if(o&&o.hrs&&v.hmode==="1"){const wv=String(v.wake||"").trim(),w=wv===""?0:wakeHours(wv);n[id]=isNaN(w)?0:w;return;}
-    const x=parse(v[id]);n[id]=isNaN(x)?0:x;
+    const x=parse(v[id]==null&&o&&o.def!=null?o.def:v[id]);n[id]=isNaN(x)?0:x;
   });
   return n;
 }
@@ -729,7 +812,7 @@ $("svbtn").addEventListener("click",()=>{
 const FB_URL="https://calculadora-afk-default-rtdb.europe-west1.firebasedatabase.app";
 const PARTY="calvfenzi",SLOTS=["calvinho","fenzi"],NAMES=["Calvinho","Fenzi"],FRESH=25000;
 const PU=FB_URL.replace(/\/+$/,"")+"/party/"+PARTY;
-const ps={stage:"off",me:-1,party:false,es:null,tree:{},srv:null,hb:null,tick:null,tm:null,pend:{},z:"",armed:0};
+const ps={stage:"off",me:-1,party:false,es:null,tree:{},srv:null,hb:null,tick:null,tm:null,pend:{},z:"",armed:0,own:{},init:false};
 let pv={},pts={},devId="",prevOn=null;
 const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
@@ -742,6 +825,7 @@ const srvNow=()=>ps.srv?ps.srv.s+(Date.now()-ps.srv.l):Date.now();
 const devs=i=>{const o=ps.tree.players&&ps.tree.players[SLOTS[i]];return o&&typeof o==="object"?Object.keys(o).map(k=>o[k]).filter(e=>e&&typeof e==="object"&&typeof e.t==="number"):[];};
 const fresh=i=>devs(i).filter(e=>srvNow()-e.t<FRESH);
 const online=i=>(ps.stage==="watch"&&ps.me===i)||fresh(i).length>0;
+const inP=i=>(ps.stage==="watch"&&ps.me===i&&ps.party)||fresh(i).some(e=>e.p===1);   /* ✓ só para quem está em party */
 const latest=i=>fresh(i).reduce((a,e)=>!a||e.t>a.t?e:a,null);
 const statusTxt=e=>{
   if(!e)return "";
@@ -773,13 +857,63 @@ async function beat(){
     if(o&&typeof o.t==="number")ps.srv={s:o.t,l:Date.now()};
   }catch(e){}
 }
+/* ritmo de gemas/hora de cada um na party: usa os estados de calc que já chegam (raids e farm)
+   e o estado local; "quem escreveu" deduz-se de quem mexeu por último, sem campos novos */
+function whoOwns(id){
+  const o=ps.own[id];
+  if(o)return o;
+  if(!pts[id])return "me";                       /* nunca sincronizou: são os meus valores locais */
+  const f=latest(1-ps.me);
+  return f&&f.a===id?"them":null;                /* estado que já lá estava: só se o outro estiver nessa calculadora */
+}
+function rates(){
+  const out=[null,null],cs=((cur&&cur.g)?cur.g.calcs:[]).filter(c=>c.gph);
+  cs.forEach(c=>{
+    const v=pv[c.id];if(!v)return;
+    const w=whoOwns(c.id);if(!w)return;
+    const g=c.gph(numsOf(c,v));if(!(g>0))return;
+    const k=w==="me"?0:1;
+    if(!out[k]||g>out[k].g)out[k]={g,c};
+  });
+  return out;
+}
+const ORI={raids:"⚔️ Raids",farm:"💎 Farm"};
+function drawPcmp(box){
+  const me=ps.me,fr=1-me,[A,B]=rates();
+  box.innerHTML="";
+  box.appendChild(mk("div","cap","👥 "+NAMES[me]+" vs "+NAMES[fr]));
+  const S=mk("div","stats"),hi=A&&B&&A.g!==B.g?(A.g>B.g?0:1):-1;
+  [[me,A],[fr,B]].forEach(([i,x],k)=>{
+    const e=mk("div","stat"+(k===hi?" best":""));
+    e.appendChild(mk("span","",NAMES[i]));
+    e.appendChild(mk("b","",x?abbr(x.g):"–"));
+    e.appendChild(mk("i","",x?(ORI[x.c.id]||x.c.cmpName):""));
+    S.appendChild(e);
+  });
+  box.appendChild(S);
+  let note;
+  if(!A||!B)note="Falta preencher Raids ou Farm para comparar com o "+NAMES[fr]+".";
+  else if(A.g===B.g)note="Estão empatados em gemas por hora.";
+  else{
+    const w=A.g>B.g?0:1,top=w?B:A,low=w?A:B;
+    note=NAMES[w?fr:me]+" faz mais +"+abbr(top.g-low.g)+"/h ("+(top.g/low.g).toLocaleString("pt-PT",{maximumFractionDigits:1})+"× mais rápido).";
+  }
+  box.appendChild(mk("div","small",note));
+}
+function updPcmp(){
+  const on=ps.stage==="watch"&&ps.party&&ps.me>=0&&inP(1-ps.me)&&cur&&cur.g&&cur.g.calcs.some(c=>c.gph);
+  const g=on&&!$("game").hidden,c=on&&!$("calc").hidden&&cur.c&&cur.c.gph;
+  $("pcmpg").hidden=!g;$("pcmp").hidden=!c;
+  if(g)drawPcmp($("pcmpg"));
+  if(c)drawPcmp($("pcmp"));
+}
 function pui(){
   const st=ps.stage,sh=st==="watch",idf=ps.me>=0,on=[online(0),online(1)];
   [0,1].forEach(i=>{
     const b=$("pb"+i);
     b.hidden=idf;b.disabled=st==="wait";
     const nm=chars[i].p.querySelector(".nm");nm.textContent=NAMES[i];
-    if(sh&&on[i])nm.appendChild(mk("span","ok","✓"));
+    if(sh&&inP(i))nm.appendChild(mk("span","ok","✓"));
     chars[i].p.querySelector(".stt").textContent=sh&&on[i]?statusTxt(latest(i)||{a:cur&&cur.c?cur.c.id:"",z:ps.z,p:ps.party?1:0}):"";
   });
   const n=(on[0]?1:0)+(on[1]?1:0),pc=$("pcount");
@@ -792,6 +926,7 @@ function pui(){
     if(prevOn)[0,1].forEach(i=>{if(on[i]!==prevOn[i]&&ps.me!==i)say(i,pick(on[i]?["Oi 👋","Olá 😄","Mekie 🤙"]:["Adeus! 👋","Xau! 😎","Vou bazar 🏃"]),1800);});
     prevOn=on;
   }else prevOn=null;
+  updPcmp();
 }
 function ptree(){
   if(ps.party){
@@ -799,7 +934,7 @@ function ptree(){
     Object.keys(c).forEach(id=>{
       const r=c[id];
       if(!r||typeof r.ts!=="number"||!r.st||typeof r.st!=="object"||r.ts<=(pts[id]||0))return;
-      pts[id]=r.ts;pv[id]=r.st;
+      pts[id]=r.ts;pv[id]=r.st;if(!ps.init)ps.own[id]="them";   /* alteração ao vivo = foi o outro */
       if(cur&&cur.c&&cur.c.id===id){
         cur.c.fields.forEach(([f])=>{const x=r.st[f];if(typeof x==="string"||typeof x==="number"){const ch=getV(f)!==String(x).slice(0,24);setV(f,x);if(ch)flash(f);}});
         if(modeUI)modeUI();
@@ -812,6 +947,7 @@ function ptree(){
 }
 function flash(f){const e=inp[f];e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");}
 function ppush(id,v){
+  ps.own[id]="me";
   pts[id]=Math.max(Date.now(),(pts[id]||0)+1);
   ps.pend[id]={ts:pts[id],st:v};
   clearTimeout(ps.tm);ps.tm=setTimeout(pflush,250);
@@ -826,7 +962,7 @@ function pback(){if(cur&&cur.c)openCalc(cur.g,cur.c);}
 function pstop(){
   clearInterval(ps.hb);clearInterval(ps.tick);clearTimeout(ps.tm);
   if(ps.es){try{ps.es.close();}catch(e){}ps.es=null;}
-  ps.stage="off";ps.me=-1;ps.party=false;ps.tree={};pv={};pts={};ps.pend={};
+  ps.stage="off";ps.me=-1;ps.party=false;ps.tree={};pv={};pts={};ps.own={};ps.pend={};
   pui();
 }
 function pdown(t){const was=ps.party;pstop();pmsg(t||"");if(was)pback();}
@@ -881,13 +1017,13 @@ async function pidentify(i){
 /* party = partilhar as calculadoras e o histórico com o outro */
 function pjoinParty(){
   if(ps.stage!=="watch"||ps.me<0||ps.party)return;
-  ps.party=true;pv={};pts={};lsSet("afk-hub-inparty","1");
-  beat();ptree();
+  ps.party=true;pv={};pts={};ps.own={};lsSet("afk-hub-inparty","1");
+  ps.init=true;beat();ptree();ps.init=false;
 }
 function pleaveParty(){
   if(!ps.party)return;
   pflush();
-  ps.party=false;pv={};pts={};ps.pend={};lsDel("afk-hub-inparty");
+  ps.party=false;pv={};pts={};ps.own={};ps.pend={};lsDel("afk-hub-inparty");
   beat();pmsg("");pui();pback();
 }
 function pdisconnect(){
