@@ -116,6 +116,10 @@ input.bad{border-color:#ff5c7a}
 .pn summary{cursor:pointer;font-weight:800;font-size:.95rem}
 .pn ul{margin:10px 0 2px;padding-left:18px;font-size:.84rem;line-height:1.5;color:var(--text)}
 .pn li{margin-bottom:6px}
+.cg{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center;margin-top:12px}
+.cgh{font-size:.72rem;font-weight:700;color:var(--muted);text-align:center}
+.cgl{font-size:.74rem;font-weight:700;color:var(--muted);white-space:nowrap}
+.cg .stat{padding:8px 4px}
 .pill{display:inline-flex;align-items:center;gap:5px;align-self:center;font-size:.62rem;font-weight:800;letter-spacing:.14em;padding:3px 9px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff}
 .duo{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:28px;left:24px;margin-top:20px;padding-top:34px}
 .pl{position:relative;z-index:1;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
@@ -227,6 +231,7 @@ function parse(str){
   return isFinite(v)&&v>0?v:0;
 }
 const full=n=>Math.round(n).toLocaleString("pt-PT");
+const dshort=s=>{const h=Math.floor(s/3600),m=Math.round((s%3600)/60);return (h?h+" h ":"")+m+" min";};
 /* horas até à próxima vez que o relógio marca a hora escrita (7:30, 07h30, 0730, 7) */
 function wakeHours(s){
   s=String(s).trim().toLowerCase().replace(/[h.,]/,":");
@@ -330,23 +335,41 @@ const SUMMON=afk({id:"summons",emoji:GAL,name:"AFK Summon",desc:"Quanto tempo ag
   qty:"Summons / abertura",sec:"Segundos / abertura",luck:1,
   stats:["Custo / abertura","Aberturas","Summons"]});
 
-const RAIDS={id:"raids",cmpName:"Raids",gph:n=>{const c=Math.max(n.min*60+n.sec+n.extra,n.cool*60);return c>0?n.gems*3600/c:0;},emoji:"🏆",name:"AFK de raids",desc:"Quanto ganhas em X horas a fazer raids.",
+/* contas das raids: ciclo = o mais longo entre a raid e o intervalo mínimo; cada baú gasta uma chave */
+const raidMath=n=>{
+  const dur=n.min*60+n.sec+n.extra,cycle=Math.max(dur,n.cool*60);
+  if(!(cycle>0))return null;
+  const raids=Math.floor(n.hours*HOUR/cycle),cph=HOUR/cycle;
+  const kc=n.keys?Math.max(0,Math.floor(n.nkeys)):0,chests=n.keys?Math.min(raids,kc):0;
+  const chPH=n.keys?(n.hours>0?chests/n.hours:(kc>0?cph:0)):0;   /* baús por hora: média das horas escolhidas */
+  return {dur,cycle,raids,kc,chests,
+    tot:{g:n.gems*raids+n.cgems*chests,c:n.coins*raids+n.ccoins*chests,m:n.medals*raids+n.cmedals*chests},
+    ph:{g:n.gems*cph+n.cgems*chPH,c:n.coins*cph+n.ccoins*chPH,m:n.medals*cph+n.cmedals*chPH}};
+};
+const RAIDS={id:"raids",cmpName:"Raids",rph:n=>{const r=raidMath(n);return r?r.ph:{g:0,c:0,m:0};},gph:n=>{const r=raidMath(n);return r?r.ph.g:0;},emoji:"🏆",name:"AFK de raids",desc:"Quanto ganhas em X horas a fazer raids.",
   fields:[["min","Raid (min)",{half:1,num:1}],["sec","Raid (seg)",{half:1,num:1}],
     ["gems","Gemas / raid",{half:1}],["coins","Coins / raid",{half:1,hint:"ex.: 300k, 1.5m"}],
     ["medals","Medalhas / raid",{half:1}],["hours","Horas afk",{half:1,num:1,hrs:1}],
-    ["extra","Segundos extra / raid",{half:1,num:1,hint:"Loading (opcional)"}],["cool","Intervalo mínimo (min)",{half:1,num:1,def:"5",hint:"Raid de X em X min, desde o join"}],["hmode","",{hid:1}],["wake","",{wk:1,def:""}]],
+    ["extra","Segundos extra / raid",{half:1,num:1,hint:"Loading (opcional)"}],["cool","Intervalo mínimo (min)",{half:1,num:1,def:"5",hint:"Raid de X em X min, desde o join"}],
+    ["keys","Baú com chaves 🔑",{chk:1}],
+    ["nkeys","Chaves que tenho",{half:1,num:1,showIf:"keys",hint:"Uma chave por baú"}],["cgems","Gemas / baú",{half:1,showIf:"keys"}],
+    ["ccoins","Coins / baú",{half:1,showIf:"keys"}],["cmedals","Medalhas / baú",{half:1,showIf:"keys"}],
+    ["hmode","",{hid:1}],["wake","",{wk:1,def:""}]],
   calc(n){
-    const dur=n.min*60+n.sec+n.extra,cycle=Math.max(dur,n.cool*60);   /* o jogo só deixa fazer raid de X em X min, a contar do join */
-    if(!(cycle>0))return {cap:"Raids completas",big:"–",note:"Preenche os valores acima",stats:[["–","Gemas"],["–","Coins"],["–","Medalhas"]]};
-    const raids=Math.floor(n.hours*HOUR/cycle),ph=HOUR/cycle;
-    const st=(per,name)=>[abbr(per*raids),name,abbr(per*ph)+" / hora",full(per*raids),per*raids];
-    const m=Math.floor(cycle/60),s=Math.round(cycle%60);
-    return {cap:"Raids completas em "+n.hours.toLocaleString("pt-PT")+" h",big:full(raids),score:raids,dur:n.hours*HOUR,
-      note:"ciclo de "+m+":"+(s<10?"0":"")+s+" min por raid"+(cycle>dur?" (espera mínima)":""),
-      stats:[st(n.gems,"Gemas"),st(n.coins,"Coins"),st(n.medals,"Medalhas")]};
+    const r=raidMath(n);
+    if(!r)return {cap:"Raids completas",big:"–",note:"Preenche os valores acima",stats:[["–","Gemas"],["–","Coins"],["–","Medalhas"]]};
+    const st=(k,name)=>[abbr(r.tot[k]),name,abbr(r.ph[k])+" / hora",full(r.tot[k]),r.tot[k]];
+    const stats=[st("g","Gemas"),st("c","Coins"),st("m","Medalhas")];
+    if(n.keys){
+      stats.push([full(r.chests),"Baús abertos","de "+full(r.raids)+" raids","",r.chests]);
+      stats.push([r.kc>0?dshort(r.kc*r.cycle):"–","Chaves duram",r.kc>=r.raids?"chegam para tudo":"faltam "+full(r.raids-r.kc)+" chaves"]);
+    }
+    const m=Math.floor(r.cycle/60),s=Math.round(r.cycle%60);
+    return {cap:"Raids completas em "+n.hours.toLocaleString("pt-PT")+" h",big:full(r.raids),score:r.raids,dur:n.hours*HOUR,
+      note:"ciclo de "+m+":"+(s<10?"0":"")+s+" min por raid"+(r.cycle>r.dur?" (espera mínima)":""),stats};
   }};
 
-const FARM={id:"farm",cmpName:"Farm",gph:n=>n.gems*60,emoji:"💎",name:"AFK Farm",desc:"Gemas ganhas a matar bichos pelo mundo.",
+const FARM={id:"farm",cmpName:"Farm",rph:n=>({g:n.gems*60,c:n.coins*60,m:0}),gph:n=>n.gems*60,emoji:"💎",name:"AFK Farm",desc:"Gemas ganhas a matar bichos pelo mundo.",
   fields:[["gems","Gemas / minuto",{half:1}],["coins","Coins / minuto",{half:1,hint:"opcional"}],["hours","Horas afk",{num:1,hrs:1}],["hmode","",{hid:1}],["wake","",{wk:1,def:""}]],
   calc(n){
     const g=n.gems*60,c=n.coins*60,hh=n.hours,hl=hh>0?hh.toLocaleString("pt-PT")+" h":"X h";
@@ -360,6 +383,12 @@ const FARM={id:"farm",cmpName:"Farm",gph:n=>n.gems*60,emoji:"💎",name:"AFK Far
 /* ============ PATCH NOTES ============
    Atualização nova: junta um item no TOPO de PATCHES (v = versão, t = título, l = lista do que mudou). */
 const PATCHES=[
+ {v:"1.10",t:"Baús e chaves",l:[
+  "O jogo atualizou: as gemas só saem do baú, e para o abrir é preciso uma chave.",
+  "Raids: nova opção \"Baú com chaves 🔑\". Escreves as chaves que tens e o que recebes por baú (gemas, coins e medalhas).",
+  "A calculadora conta quantos baús abres com o tempo de raid e o intervalo, limitados pelas chaves: baús abertos, quanto tempo as chaves duram e quantas faltam.",
+  "Os totais e as médias por hora passam a incluir os baús. Se as gemas já só vêm do baú, mete 0 em \"Gemas / raid\".",
+  "\"Quem rende mais gemas por hora?\" passou a \"Quem rende mais?\": compara Raids e Farm em gemas, coins e medalhas por hora (o Farm não dá medalhas)."]},
  {v:"1.09",t:"Raids de 5 em 5 minutos",l:[
   "O jogo atualizou: só dá para fazer uma raid de 5 em 5 minutos, a contar desde o momento em que dás join.",
   "A calculadora de raids passa a usar o mais longo entre a duração da raid e esse intervalo. Com uma raid de 2:40, o ciclo passa a ser 5:00 e fazes 96 raids em 8 horas.",
@@ -461,28 +490,29 @@ function openNotes(){
   });
   show("notes");
 }
-/* quem rende mais gemas por hora (usa os últimos valores de cada calculadora) */
+/* quem rende mais por hora, Raids vs Farm (usa os últimos valores de cada calculadora) */
 function renderCmp(g){
-  const box=$("cmp"),cs=g.calcs.filter(c=>c.gph);
+  const box=$("cmp"),cs=g.calcs.filter(c=>c.rph);
   if(cs.length<2){box.hidden=true;return;}
-  const rows=cs.map(c=>{const v=(ps.party&&pv[c.id])||store.vals[c.id];return {c,g:v?c.gph(numsOf(c,v)):0};});
-  const best=Math.max(...rows.map(r=>r.g)),all=rows.every(r=>r.g>0),diff=all&&rows[0].g!==rows[1].g;
+  const R=cs.map(c=>{const v=(ps.party&&pv[c.id])||store.vals[c.id];return {c,r:v?c.rph(numsOf(c,v)):{g:0,c:0,m:0}};});
   box.hidden=false;box.innerHTML="";
-  box.appendChild(mk("div","cap","⚖️ Quem rende mais gemas por hora?"));
-  const S=mk("div","stats");
-  rows.forEach(r=>{
-    const e=mk("div","stat"+(diff&&r.g===best?" best":""));
-    e.appendChild(mk("b","",r.g>0?abbr(r.g):"–"));
-    e.appendChild(mk("span","",r.c.emoji+" "+r.c.cmpName));
-    S.appendChild(e);
+  box.appendChild(mk("div","cap","⚖️ Quem rende mais? (por hora)"));
+  const G=mk("div","cg");
+  G.appendChild(mk("div"));
+  R.forEach(x=>G.appendChild(mk("div","cgh",ORI[x.c.id]||x.c.cmpName)));
+  [["g","💎 Gemas"],["c","🪙 Coins"],["m","🏅 Medalhas"]].forEach(([k,lab])=>{
+    G.appendChild(mk("div","cgl",lab));
+    const v=R.map(x=>x.r[k]),both=v.every(y=>y>0)&&v[0]!==v[1],top=Math.max(...v);
+    v.forEach(y=>{const e=mk("div","stat"+(both&&y===top?" best":""));e.appendChild(mk("b","",y>0?abbr(y):"–"));G.appendChild(e);});
   });
-  box.appendChild(S);
+  box.appendChild(G);
+  const gs=R.map(x=>x.r.g),all=gs.every(y=>y>0),diff=all&&gs[0]!==gs[1],best=Math.max(...gs);
   let note;
-  if(!all)note="Preenche a calculadora de "+rows.filter(r=>!r.g).map(r=>r.c.cmpName).join(" e ")+" para comparar.";
+  if(!all)note="Preenche a calculadora de "+R.filter(x=>!(x.r.g>0)).map(x=>x.c.cmpName).join(" e ")+" para comparar.";
   else if(!diff)note="Rendem o mesmo por hora.";
   else{
-    const hi=rows.find(r=>r.g===best),lo=rows.find(r=>r!==hi);
-    note=hi.c.cmpName+" rende "+(hi.g/lo.g).toLocaleString("pt-PT",{maximumFractionDigits:1})+"× mais ("+abbr(hi.g-lo.g)+" gemas a mais por hora).";
+    const hi=R.find(x=>x.r.g===best),lo=R.find(x=>x!==hi);
+    note=hi.c.cmpName+" rende "+(hi.r.g/lo.r.g).toLocaleString("pt-PT",{maximumFractionDigits:1})+"× mais gemas ("+abbr(hi.r.g-lo.r.g)+" a mais por hora).";
   }
   box.appendChild(mk("div","small",note));
 }
